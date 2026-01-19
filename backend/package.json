@@ -1,0 +1,19 @@
+{
+  "name": "secretaria-virtual-backend",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "bot-paciente": "node bot-paciente.js",
+    "bot-profissional": "node bot-profissional.js",
+    "dev": "node server.js & node bot-paciente.js & node bot-profissional.js",
+    "test-db": "node test-db.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "node-telegram-bot-api": "^0.64.0",
+    "@supabase/supabase-js": "^2.39.0",
+    "dotenv": "^16.3.1",
+    "cors": "^2.8.5"
+  }
+}

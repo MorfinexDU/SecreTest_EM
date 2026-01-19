@@ -24,12 +24,39 @@ export async function buscarHorariosLivres(profissionalId, limite = 20) {
   return data;
 }
 
-export async function agendarHorario(horarioId, pacienteNome, pacienteTelegram) {
+// Criar ou buscar paciente
+export async function criarOuBuscarPaciente(profissionalId, nome, telefone, telegramId) {
+  // Tentar buscar existente
+  const { data: existente } = await supabase
+    .from('pacientes')
+    .select('*')
+    .eq('profissional_id', profissionalId)
+    .eq('telegram_id', telegramId)
+    .single();
+  
+  if (existente) return existente;
+  
+  // Criar novo
+  const { data, error } = await supabase
+    .from('pacientes')
+    .insert({
+      profissional_id: profissionalId,
+      nome,
+      telefone,
+      telegram_id: telegramId
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  return data;
+}
+
+export async function agendarHorario(horarioId, pacienteId) {
   const { data, error } = await supabase
     .from('agendas')
     .update({ 
-      paciente_nome: pacienteNome,
-      paciente_telegram: pacienteTelegram,
+      paciente_id: pacienteId,
       status: 'confirmado'
     })
     .eq('id', horarioId)
@@ -43,11 +70,11 @@ export async function agendarHorario(horarioId, pacienteNome, pacienteTelegram) 
   return data[0];
 }
 
-export async function buscarAgendamentoPaciente(pacienteTelegram) {
+export async function buscarAgendamentoPaciente(pacienteId) {
   const { data, error } = await supabase
     .from('agendas')
-    .select('*')
-    .eq('paciente_telegram', pacienteTelegram)
+    .select('*, pacientes(*)')
+    .eq('paciente_id', pacienteId)
     .eq('status', 'confirmado')
     .gte('horario', new Date().toISOString())
     .order('horario')
@@ -61,8 +88,7 @@ export async function cancelarAgendamento(agendamentoId) {
   const { data, error } = await supabase
     .from('agendas')
     .update({ 
-      paciente_nome: null,
-      paciente_telegram: null,
+      paciente_id: null,
       status: 'livre'
     })
     .eq('id', agendamentoId)
@@ -81,7 +107,7 @@ export async function buscarAgendaDia(profissionalId, data) {
   
   const { data: agendas, error } = await supabase
     .from('agendas')
-    .select('*')
+    .select('*, pacientes(nome, telefone)')
     .eq('profissional_id', profissionalId)
     .gte('horario', inicioDia.toISOString())
     .lte('horario', fimDia.toISOString())
@@ -107,12 +133,12 @@ export async function bloquearPeriodo(profissionalId, dataInicio, dataFim) {
 export async function buscarPacientesAfetados(profissionalId, dataInicio, dataFim) {
   const { data, error } = await supabase
     .from('agendas')
-    .select('*')
+    .select('*, pacientes(nome, telegram_id)')
     .eq('profissional_id', profissionalId)
     .eq('status', 'bloqueado')
     .gte('horario', dataInicio.toISOString())
     .lte('horario', dataFim.toISOString())
-    .not('paciente_telegram', 'is', null);
+    .not('paciente_id', 'is', null);
   
   if (error) throw error;
   return data;
@@ -149,4 +175,64 @@ export async function calcularAlternativas(profissionalId, agendamentoOriginal, 
   return comScore
     .sort((a, b) => b.score - a.score)
     .slice(0, limite);
+}
+
+// Funções para profissionais
+export async function criarProfissional(nome, especialidade, telefone, telegramId) {
+  // Gerar código único
+  const { data: codigoData } = await supabase
+    .rpc('gerar_codigo_unico', { nome_profissional: nome });
+  
+  const codigo = codigoData || nome.toLowerCase().replace(/[^a-z0-9]/g, '').substring(0, 15);
+  
+  const { data, error } = await supabase
+    .from('profissionais')
+    .insert({
+      nome,
+      especialidade,
+      telefone,
+      telegram_id: telegramId,
+      codigo_unico: codigo
+    })
+    .select()
+    .single();
+  
+  if (error) throw error;
+  return data;
+}
+
+export async function buscarProfissionalPorTelegram(telegramId) {
+  const { data, error } = await supabase
+    .from('profissionais')
+    .select('*')
+    .eq('telegram_id', telegramId)
+    .eq('ativo', true)
+    .single();
+  
+  if (error) throw error;
+  return data;
+}
+
+export async function buscarProfissionalPorCodigo(codigo) {
+  const { data, error } = await supabase
+    .from('profissionais')
+    .select('*')
+    .eq('codigo_unico', codigo)
+    .eq('ativo', true)
+    .single();
+  
+  if (error) throw error;
+  return data;
+}
+
+export async function buscarPacientePorTelegram(profissionalId, telegramId) {
+  const { data, error } = await supabase
+    .from('pacientes')
+    .select('*')
+    .eq('profissional_id', profissionalId)
+    .eq('telegram_id', telegramId)
+    .single();
+  
+  if (error && error.code !== 'PGRST116') throw error;
+  return data;
 }

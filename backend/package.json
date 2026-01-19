@@ -4,9 +4,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "bot-paciente": "node bot-paciente.js",
-    "bot-profissional": "node bot-profissional.js",
-    "dev": "node server.js & node bot-paciente.js & node bot-profissional.js",
+    "bot-paciente": "node bot-paciente-v2.js",
+    "bot-profissional": "node bot-profissional-v2.js",
+    "dev": "node server.js & node bot-paciente-v2.js & node bot-profissional-v2.js",
     "test-db": "node test-db.js"
   },
   "dependencies": {
